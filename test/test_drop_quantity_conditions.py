@@ -224,7 +224,7 @@ def test_cached_rows_without_a_source_rule_stay_unconditioned(pages, title, name
     assert rows[0].quantity_condition is None
 
 
-def test_corpus_has_104_conditional_and_12_unknown_alternative_rows(pages):
+def test_corpus_has_104_conditional_and_6_unknown_alternative_rows(pages):
     conditional = unknown = 0
     for wikitext in pages.values():
         for table in drops.parse_all_drop_tables(wikitext):
@@ -235,4 +235,4 @@ def test_corpus_has_104_conditional_and_12_unknown_alternative_rows(pages):
                     conditional += 1
                 else:
                     unknown += 1
-    assert (conditional, unknown) == (104, 12)
+    assert (conditional, unknown) == (104, 6)

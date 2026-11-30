@@ -98,23 +98,12 @@ def test_plain_quantities_ranges_and_noted_comments_remain_numeric(
     assert entry.get("noted", False) is noted
 
 
-def test_cached_ent_logs_export_both_noted_alternatives():
+def test_cached_ent_logs_do_not_become_unknown_death_drop_quantities():
     pages = json.loads(CORPUS.read_text(encoding="utf-8"))
-    lookup = drops_tables.ItemIdLookup([fake_item(1511, "Logs")])
-    table = next(
-        table
-        for table in drops_wikitext.parse_all_drop_tables(pages["Ent"])
-        if any(drop.name == "Logs" for drop in table.drops)
-    )
-    exported = drops_tables.build_table_json(
-        drops_tables.build_table_spec("Ent", table, lookup)
-    )
-    logs = next(entry for entry in exported["entries"] if entry.get("name") == "Logs")
-    assert logs["quantity"] == [1, 1]
-    assert logs["quantity_alternatives"] == [{"quantity": [1, 1]}, {"quantity": [2, 2]}]
-    assert logs["quantity_selection"] == "unknown"
-    assert logs["quantity_raw"] == "1,2"
-    assert logs["noted"] is True
+    tables = drops_wikitext.parse_all_drop_tables(pages["Ent"])
+    assert [drop.name for table in tables for drop in table.drops] == [
+        "Slayer's enchantment"
+    ]
 
 
 def test_repeated_generation_is_byte_identical(tmp_path):

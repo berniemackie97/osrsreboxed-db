@@ -1695,11 +1695,36 @@ def _apply_conditional_group(
         drop.group_weight_denominator = denominator
 
 
+def _is_harvest_attempt_subsection(section_body: str) -> bool:
+    """Do not turn explicitly repeated gathering attempts into monster kill rolls.
+
+    Require both the source's gathering prose and matching variable-rate rows.
+    A repeated combat table or a nearby mention of chopping is insufficient.
+    """
+    table_head = re.search(r"\{\{\s*DropsTableHead\b", section_body, re.I)
+    if not table_head:
+        return False
+    prose = clean_wiki_notes(section_body[: table_head.start()])
+    if not re.search(r"\b(?:chopp(?:ed|ing)|harvest(?:ed|ing))\b", prose, re.I):
+        return False
+    attempts = re.search(r"\b(\d+)\s+attempts\s+to\s+receive\b", prose, re.I)
+    if not attempts:
+        return False
+    rows = extract_templates(section_body, "DropsLine")
+    return bool(rows) and all(
+        params.get("rarity", "").strip().lower() == "varies"
+        and params.get("rolls", "").strip() == attempts.group(1)
+        for _, params in rows
+    )
+
+
 def _parse_drops_from_body(
     body: str, include_rewards: bool = False
 ) -> List[ParsedDrop]:
     drops = []
     for heading, section_body in _split_drop_subsections(body):
+        if _is_harvest_attempt_subsection(section_body):
+            continue
         section_drops = []
         section = _classify_section(heading)
         named_refs = collect_named_footnotes(section_body)

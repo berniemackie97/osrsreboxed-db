@@ -1757,3 +1757,51 @@ def test_rounding_must_not_turn_a_probable_drop_into_a_guarantee():
         with pytest.raises(ValueError, match="exact fraction"):
             drops_wikitext.parse_main_rarity(rarity)
     assert drops_wikitext.parse_main_rarity("100/103") == (100, 103)
+
+
+def test_harvest_attempts_are_not_kill_rewards():
+    """The source's repeated chopping attempts are owned by the skilling runtime."""
+    text = update.load_monster_wikitext()["Ent"]
+    tables = drops_wikitext.parse_all_drop_tables(text)
+    assert len(tables) == 1
+    assert {drop.name for drop in tables[0].drops} == {"Slayer's enchantment"}
+    assert tables[0].rolls == 1
+    assert not tables[0].subtable_accesses
+
+
+def test_harvest_exclusion_uses_source_attempts_not_monster_or_item_names():
+    text = """{{Infobox Monster|id=123}}
+==Drops==
+===Gathering===
+If a resource is harvested as soon as it appears, there will be 12 attempts to receive resources.
+{{DropsTableHead}}
+{{DropsLine|name=Example resource|quantity=1,2|rarity=Varies|rolls=12}}
+{{DropsTableBottom}}
+===Tertiary===
+{{DropsLine|name=Other reward|quantity=1|rarity=1/256}}
+"""
+    table = drops_wikitext.parse_all_drop_tables(text)[0]
+    assert [drop.name for drop in table.drops] == ["Other reward"]
+
+
+@pytest.mark.parametrize(
+    "prose,rarity,rolls",
+    [
+        ("There are 12 attempts to receive loot.", "Varies", "12"),
+        ("If harvested there are 12 attempts to receive resources.", "1/128", "12"),
+        ("If harvested there are 12 attempts to receive resources.", "Varies", "3"),
+        ("Chopping resources is possible nearby.", "Varies", "12"),
+    ],
+)
+def test_unproven_harvest_sections_keep_their_drop_rows(prose, rarity, rolls):
+    text = (
+        "{{Infobox Monster|id=123}}\n==Drops==\n===Other===\n"
+        + prose
+        + "\n{{DropsTableHead}}\n{{DropsLine|name=Resource|quantity=1|rarity="
+        + rarity
+        + "|rolls="
+        + rolls
+        + "}}\n{{DropsTableBottom}}"
+    )
+    table = drops_wikitext.parse_all_drop_tables(text)[0]
+    assert [drop.name for drop in table.drops] == ["Resource"]
